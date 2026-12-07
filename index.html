@@ -1002,7 +1002,7 @@
             ...spec,
             ...bounds,
             inputs: [
-              { key: `${col.id}_1`, badge: '11' },
+              { key: `${col.id}_1`, badge: '1' },
               { key: `${col.id}_2`, badge: '2' }
             ]
           });
@@ -1302,9 +1302,9 @@
         const inputsHtml = group.inputs.map((inp) => {
           const currentVal = enteredValues[br.id][inp.key] ?? '';
           const numberPrefix = inp.badge
-            ? `<span class="absolute left-3.5 inline-flex items-center justify-center w-7 h-7 rounded-lg bg-zinc-200 dark:bg-zinc-800 font-mono text-sm font-extrabold text-zinc-700 dark:text-zinc-200 select-none">${inp.badge}</span>`
+            ? `<span class="absolute left-3.5 inline-flex items-center justify-center w-7 h-7 rounded-lg bg-zinc-200 dark:bg-zinc-800 font-mono text-sm font-extrabold text-zinc-700 dark:text-zinc-200 select-none pointer-events-none">${inp.badge}</span>`
             : '';
-          const leftPadClass = inp.badge ? 'pl-13' : 'pl-4';
+          const leftPadClass = inp.badge ? 'pl-14' : 'pl-4';
           const ariaLabel = inp.badge ? `${group.label} ${inp.badge} in mm` : `${group.label} in mm`;
 
           return `
@@ -1418,7 +1418,7 @@
         const pointerEl = document.getElementById(`pointer-${inp.key}`);
         if (!inputEl || !detailEl || !pointerEl) return;
 
-        const leftPadClass = inp.badge ? 'pl-13' : 'pl-4';
+        const leftPadClass = inp.badge ? 'pl-14' : 'pl-4';
         inputEl.className = `w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border-2 text-zinc-900 dark:text-zinc-100 font-mono text-xl sm:text-2xl font-bold ${leftPadClass} pr-14 py-3 focus:outline-none transition-colors`;
 
         if (res.status === 'empty') {
