@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Einstellmaße Tfz – Messwertprüfung</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    /**
+     * Robuste Speicher-Abstraktion für Google Sites & reguläre Browser:
+     * Kombiniert URL-Hash (#d=...) -> localStorage -> Cookies -> window.name.
+     */
+    const SafeStorage = (function () {
+      const memCache = {};
+
+      function readUrlHashMap() {
+        try {
+          const hash = window.location.hash || '';
+          const match = hash.match(/[#&]d=([^&]+)/);
+          if (match && match[1]) {
+            const json = decodeURIComponent(escape(atob(decodeURIComponent(match[1]))));
+            const parsed = JSON.parse(json);
+            if (parsed && typeof parsed === 'object') return parsed;
+          }
+        } catch (e) {}
+        return {};
+      }
+
+      function writeUrlHashMap(map) {
+        try {
+          const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(map)))));
+          const newHash = '#d=' + encoded;
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', newHash);
+          } else {
+            window.location.hash = newHash;
+          }
+        } catch (e) {}
+      }
+
+      function readWindowNameMap() {
+        try {
+          if (window.name && window.name.startsWith('TFZ_STORE:')) {
+            return JSON.parse(window.name.slice('TFZ_STORE:'.length)) || {};
+          }
+        } catch (e) {}
+        return {};
+      }
+
+      function writeWindowNameMap(map) {
+        try {
+          window.name = 'TFZ_STORE:' + JSON.stringify(map);
+        } catch (e) {}
+      }
+
+      function readCookie(key) {
+        try {
+          const prefix = encodeURIComponent(key) + '=';
+          const parts = document.cookie.split(';');
+          for (let i = 0; i < parts.length; i++) {
+            const c = parts[i].trim();
+            if (c.startsWith(prefix)) {
+              return decodeURIComponent(c.substring(prefix.length));
+            }
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function writeCookie(key, value) {
+        try {
+          const encoded = encodeURIComponent(key) + '=' + encodeURIComponent(value) + '; path=/; max-age=31536000';
+          document.cookie = encoded + '; SameSite=None; Secure';
+          if (readCookie(key) !== value) {
+            document.cookie = encoded + '; SameSite=Lax';
+          }
+        } catch (e) {}
+      }
+
+      return {
+        get(key) {
+          const hashMap = readUrlHashMap();
+          if (Object.prototype.hasOwnProperty.call(hashMap, key)) {
+            return hashMap[key];
+          }
+
+          try {
+            const lsVal = window.localStorage.getItem(key);
+            if (lsVal !== null) return lsVal;
+          } catch (e) {}
+
+          const cookieVal = readCookie(key);
+          if (cookieVal !== null) return cookieVal;
+
+          const winMap = readWindowNameMap();
+          if (Object.prototype.hasOwnProperty.call(winMap, key)) {
+            return winMap[key];
+          }
+
+          return Object.prototype.hasOwnProperty.call(memCache, key) ? memCache[key] : null;
+        },
+        set(key, value) {
+          const strVal = String(value);
+          memCache[key] = strVal;
+
+          const hashMap = readUrlHashMap();
+          hashMap[key] = strVal;
+          writeUrlHashMap(hashMap);
+
+          try {
+            window.localStorage.setItem(key, strVal);
+          } catch (e) {}
+
+          writeCookie(key, strVal);
+
+          const winMap = readWindowNameMap();
+          winMap[key] = strVal;
+          writeWindowNameMap(winMap);
+        },
+        isPersistentAvailable() {
+          try {
+            const testKey = '__tfz_test__';
+            window.localStorage.setItem(testKey, '1');
+            window.localStorage.removeItem(testKey);
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+      };
+    })();
+
+    // Theme sofort vor dem Rendern setzen, um Flackern zu vermeiden (Standard: Dark Mode)
+    (function () {
+      const savedTheme = SafeStorage.get('tfz-theme');
+      if (savedTheme === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Dezente diagonale Schraffur für nicht zutreffende Tabellenzellen (Light & Dark Mode) */
+    .cell-na {
+      background-color: #f4f4f5;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(161, 161, 170, 0.28),
+        rgba(161, 161, 170, 0.28) 4px,
+        transparent 4px,
+        transparent 9px
+      );
+    }
+
+    html.dark .cell-na {
+      background-color: #101012;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(82, 82, 91, 0.26),
+        rgba(82, 82, 91, 0.26) 4px,
+        transparent 4px,
+        transparent 9px
+      );
+    }
+  </style>
+</head>
+<body class="bg-zinc-100 text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100 font-sans min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-900 dark:selection:text-sky-200 transition-colors duration-200">
+
+  <!-- Oberer Header mit Zwei-Tab-Navigation & Theme-Toggle -->
+  <header class="bg-white/95 dark:bg-[#121214]/95 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-30 transition-colors duration-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-3 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <!-- Technisches Lok-/Mess-Icon -->
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-md shadow-sky-900/20 dark:shadow-black/50 shrink-0">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">Einstellmaße Tfz</h1>
+            <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 truncate">Digitale Soll-/Ist-Prüfung &amp; Referenztabelle (Angaben in mm)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Daten sichern / laden Button (für Google Sites / Gerätewechsel) -->
+          <button id="open-backup-btn" type="button" aria-label="Daten sichern oder wiederherstellen"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-[#1c1c20] dark:hover:bg-[#27272c] text-zinc-700 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <svg class="w-4 h-4 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+            </svg>
+            <span class="hidden sm:inline">Sichern / Laden</span>
+          </button>
+
+          <!-- Dark- / Light-Mode Toggle Button -->
+          <button id="theme-toggle-btn" type="button" aria-label="Farbschema wechseln"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-[#1c1c20] dark:hover:bg-[#27272c] text-zinc-700 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0">
+            <svg id="icon-sun" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg id="icon-moon" class="w-4 h-4 text-zinc-700 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+            <span id="theme-toggle-label">Light Mode</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hauptnavigation: Genau 2 Tabs -->
+      <nav aria-label="Hauptnavigation" class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-zinc-100 dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800">
+        <button id="tab-btn-check" type="button" role="tab" aria-selected="true"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer bg-sky-600 text-white shadow-sm">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Messwerte prüfen</span>
+        </button>
+
+        <button id="tab-btn-table" type="button" role="tab" aria-selected="false"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-bold transition cursor-pointer text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-[#18181b]">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span>Übersichtstabelle (Gesamt)</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+
+    <!-- Hinweis-Banner: Lokale Speicherung im Browser (blendet sich nach 10 Sekunden sanft aus) -->
+    <div id="storage-warning-banner" role="status"
+      class="overflow-hidden transition-all duration-500 ease-in-out max-h-40 opacity-100 mb-6">
+      <div class="rounded-2xl bg-sky-50 dark:bg-sky-950/35 border border-sky-300/80 dark:border-sky-700/60 px-4 py-3 flex items-start sm:items-center justify-between gap-3 text-xs sm:text-sm text-sky-900 dark:text-sky-200 shadow-sm dark:shadow-none">
+        <div class="flex items-start sm:items-center gap-3">
+          <svg class="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <p id="storage-warning-text">
+            <strong class="font-bold">Automatische Speicherung aktiv:</strong> Deine ausgewählte Baureihe, alle eingegebenen Messwerte sowie Anpassungen an der Tabelle bleiben dauerhaft lokal gespeichert.
+          </p>
+        </div>
+        <button id="dismiss-warning-btn" type="button" aria-label="Hinweis schließen"
+          class="p-1 rounded-lg text-sky-700/70 hover:text-sky-900 hover:bg-sky-200/60 dark:text-sky-300/70 dark:hover:text-sky-100 dark:hover:bg-sky-800/40 transition cursor-pointer shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: MESSWERTE PRÜFEN (STANDARD-TAB)                    -->
+    <!-- ========================================================= -->
+    <div id="tab-panel-check" class="space-y-6">
+
+      <!-- Baureihen-Auswahl über großes Dropdown + Reset-Button -->
+      <section class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-6 shadow-sm dark:shadow-xl">
+        <label for="br-select" class="block text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-2">
+          Lok-Baureihe (Lok-BR) oder Raddurchmesser auswählen
+        </label>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div class="relative flex-1">
+            <select id="br-select"
+              class="w-full appearance-none rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border-2 border-zinc-300 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-600 focus:border-sky-500 dark:focus:border-sky-400 text-zinc-900 dark:text-zinc-100 px-4 py-3.5 pr-11 text-base sm:text-lg font-bold focus:outline-none transition cursor-pointer">
+              <!-- Optionen werden dynamisch eingefügt -->
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-zinc-500 dark:text-zinc-400">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+
+          <button id="reset-btn" type="button" disabled
+            class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 active:bg-rose-200 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:active:bg-rose-800/70 disabled:opacity-40 disabled:pointer-events-none text-rose-700 dark:text-rose-200 text-sm sm:text-base font-semibold border border-rose-200 dark:border-rose-800/70 transition cursor-pointer shrink-0">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Eingaben zurücksetzen</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Leerzustand, solange noch keine BR gewählt wurde -->
+      <section id="empty-br-state" class="bg-white/80 dark:bg-[#141416] border border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl p-8 sm:p-12 text-center">
+        <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-zinc-100 dark:bg-[#1f1f23] border border-zinc-200 dark:border-zinc-700 flex items-center justify-center text-sky-600 dark:text-sky-400">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+        </div>
+        <h2 class="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 mb-1.5">Keine Auswahl getroffen</h2>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
+          Bitte wählen Sie oben im Dropdown-Menü <strong class="text-zinc-800 dark:text-zinc-200">Raddurchmesser</strong> oder eine <strong class="text-zinc-800 dark:text-zinc-200">Lok-Baureihe</strong> aus (oder klicken Sie in der <button type="button" id="jump-to-table-link" class="text-sky-600 dark:text-sky-400 underline hover:text-sky-500 dark:hover:text-sky-300 cursor-pointer">Übersichtstabelle</button> auf eine Zeile), um die zutreffenden Messfelder anzuzeigen.
+        </p>
+      </section>
+
+      <!-- Prüfbereich (erscheint erst nach Auswahl) -->
+      <div id="active-br-workspace" class="hidden space-y-6">
+        <section aria-label="Messwerteingabe">
+          <div id="measurements-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Messkarten werden hier dynamisch eingefügt -->
+          </div>
+        </section>
+
+        <!-- Legende zur Bewertung -->
+        <footer id="evaluation-legend" class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 text-xs text-zinc-500 dark:text-zinc-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="font-semibold text-zinc-700 dark:text-zinc-300">Bewertung:</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
+              <span><strong class="text-emerald-700 dark:text-emerald-300">In Ordnung:</strong> Im zulässigen Toleranzbereich</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500 dark:bg-rose-400"></span>
+              <span><strong class="text-rose-700 dark:text-rose-300">Zu niedrig / Zu hoch:</strong> Außerhalb zulässiger Toleranz</span>
+            </span>
+          </div>
+          <div class="text-zinc-400 dark:text-zinc-500 shrink-0">Alle Maße in mm</div>
+        </footer>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: ÜBERSICHTSTABELLE (GESAMT & BEARBEITBAR)           -->
+    <!-- ========================================================= -->
+    <div id="tab-panel-table" class="hidden space-y-6">
+      <!-- Aktions- & Hinweisbanner -->
+      <div class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm dark:shadow-none">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100">Einstellmaße Tfz – Gesamttabelle (mm)</h2>
+          <p id="table-mode-hint" class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">Klicken Sie auf eine Baureihen-Zeile, um direkt zur Messwertprüfung zu wechseln – oder aktivieren Sie den Bearbeitungsmodus.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="toggle-edit-table-btn" type="button"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+            <span id="toggle-edit-table-label">Tabelle bearbeiten</span>
+          </button>
+
+          <button id="add-loco-btn" type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <span>+ Neue Baureihe</span>
+          </button>
+
+          <button id="add-column-btn" type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <span>+ Neues Bauteil</span>
+          </button>
+
+          <button id="reset-catalog-btn" type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <span>Standardwerte wiederherstellen</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabelle 1: Haupttabelle (185.1 bis 482 + eigene Haupt-BR) -->
+      <section class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm dark:shadow-xl">
+        <div class="px-4 py-3 bg-zinc-50 dark:bg-[#1a1a1e] border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-zinc-800 dark:text-zinc-200">Haupttabelle: Baureihen 185.1, 185.2, 145 &amp; 482</h3>
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">Horizontal scrollbar</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr id="main-table-head" class="bg-zinc-100 dark:bg-[#1f1f23] text-zinc-700 dark:text-zinc-200 border-b border-zinc-200 dark:border-zinc-700">
+              </tr>
+            </thead>
+            <tbody id="main-table-body" class="divide-y divide-zinc-200 dark:divide-zinc-800 font-mono text-xs sm:text-sm">
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tabelle 2: Untere Tabelle (186 und 187 + eigene Zusatz-BR) -->
+      <section class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm dark:shadow-xl max-w-4xl">
+        <div class="px-4 py-3 bg-zinc-50 dark:bg-[#1a1a1e] border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-zinc-800 dark:text-zinc-200">Zusatztabelle: Baureihen 186 &amp; 187</h3>
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">CAU / ATB</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr id="sub-table-head" class="bg-zinc-100 dark:bg-[#1f1f23] text-zinc-700 dark:text-zinc-200 border-b border-zinc-200 dark:border-zinc-700">
+              </tr>
+            </thead>
+            <tbody id="sub-table-body" class="divide-y divide-zinc-200 dark:divide-zinc-800 font-mono text-xs sm:text-sm">
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Sehr kleiner, dezenter Footer ganz unten -->
+    <footer class="pt-8 pb-2 text-center">
+      <p class="text-[11px] tracking-wide text-zinc-400 dark:text-zinc-600 select-none">
+        Made by Tobias Reinert &amp; Gemini
+      </p>
+    </footer>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MODALS FÜR TABELLEN-BEARBEITUNG & BACKUP                  -->
+  <!-- ========================================================= -->
+
+  <!-- 1. Modal: Zelle bearbeiten -->
+  <div id="cell-edit-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Tabellenwert bearbeiten</span>
+        <h3 id="cell-modal-title" class="text-lg font-bold text-zinc-900 dark:text-zinc-100">BR – Bauteil</h3>
+      </div>
+
+      <div>
+        <label for="cell-type-select" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">Art des Einstellmaßes</label>
+        <select id="cell-type-select" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3.5 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500">
+          <option value="none">Nicht vorhanden (Leer / Schraffiert)</option>
+          <option value="tolerance">Sollmaß mit + / - Toleranz (z. B. 170 +0/-20)</option>
+          <option value="range">Von – Bis Bereich (z. B. 200 – 300)</option>
+          <option value="dual482">Empfangs- &amp; Sendeantenne getrennt (E / S)</option>
+        </select>
+      </div>
+
+      <!-- Eingaben für Toleranz -->
+      <div id="cell-inputs-tolerance" class="hidden grid grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1">Soll (mm)</label>
+          <input id="cell-tol-nominal" type="number" step="any" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3 py-2 font-mono text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1">+ Toleranz</label>
+          <input id="cell-tol-plus" type="number" step="any" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3 py-2 font-mono text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1">- Toleranz</label>
+          <input id="cell-tol-minus" type="number" step="any" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3 py-2 font-mono text-sm font-bold" />
+        </div>
+        <p class="col-span-3 text-[11px] text-zinc-500 dark:text-zinc-400">Hinweis: Bei -20 bitte einfach <code class="font-mono">20</code> eintragen (oder <code class="font-mono">-20</code> falls das Minimum über dem Sollwert liegt).</p>
+      </div>
+
+      <!-- Eingaben für Bereich -->
+      <div id="cell-inputs-range" class="hidden grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1">Minimum (mm)</label>
+          <input id="cell-range-min" type="number" step="any" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3 py-2 font-mono text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1">Maximum (mm)</label>
+          <input id="cell-range-max" type="number" step="any" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3 py-2 font-mono text-sm font-bold" />
+        </div>
+      </div>
+
+      <!-- Eingaben für E / S getrennt -->
+      <div id="cell-inputs-dual" class="hidden space-y-3">
+        <div class="p-3 rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-200 dark:border-zinc-700 space-y-2">
+          <div class="text-xs font-bold text-sky-600 dark:text-sky-400">E: Empfangsantenne</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-500">Soll</label>
+              <input id="cell-dual-e-nom" type="number" step="any" class="w-full rounded-lg bg-white dark:bg-[#141416] border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 font-mono text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-500">+ Tol</label>
+              <input id="cell-dual-e-plus" type="number" step="any" class="w-full rounded-lg bg-white dark:bg-[#141416] border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 font-mono text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-500">- Tol</label>
+              <input id="cell-dual-e-minus" type="number" step="any" class="w-full rounded-lg bg-white dark:bg-[#141416] border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 font-mono text-xs font-bold" />
+            </div>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-200 dark:border-zinc-700 space-y-2">
+          <div class="text-xs font-bold text-sky-600 dark:text-sky-400">S: Sendeantenne</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-500">Soll</label>
+              <input id="cell-dual-s-nom" type="number" step="any" class="w-full rounded-lg bg-white dark:bg-[#141416] border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 font-mono text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-500">+ Tol</label>
+              <input id="cell-dual-s-plus" type="number" step="any" class="w-full rounded-lg bg-white dark:bg-[#141416] border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 font-mono text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-500">- Tol</label>
+              <input id="cell-dual-s-minus" type="number" step="any" class="w-full rounded-lg bg-white dark:bg-[#141416] border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 font-mono text-xs font-bold" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="cancel-cell-modal-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">Abbrechen</button>
+        <button type="button" id="save-cell-modal-btn" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Modal: Neue Baureihe hinzufügen -->
+  <div id="add-loco-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Stammdaten erweitern</span>
+        <h3 class="text-lg font-bold text-zinc-900 dark:text-zinc-100">Neue Baureihe hinzufügen</h3>
+      </div>
+      <div>
+        <label for="new-loco-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">Bezeichnung der Baureihe</label>
+        <input id="new-loco-name" type="text" placeholder="z. B. 193 (Vectron)" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3.5 py-2.5 text-sm font-bold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500" />
+      </div>
+      <div>
+        <label for="new-loco-group" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">Ziel-Tabelle</label>
+        <select id="new-loco-group" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3.5 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500">
+          <option value="main">Haupttabelle (185 / 145 / 482)</option>
+          <option value="sub">Zusatztabelle (186 / 187 / CAU / ATB)</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="cancel-add-loco-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">Abbrechen</button>
+        <button type="button" id="confirm-add-loco-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Baureihe anlegen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Modal: Neues Bauteil hinzufügen -->
+  <div id="add-col-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Stammdaten erweitern</span>
+        <h3 class="text-lg font-bold text-zinc-900 dark:text-zinc-100">Neues Bauteil (Spalte) hinzufügen</h3>
+      </div>
+      <div>
+        <label for="new-col-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">Name des Bauteils</label>
+        <input id="new-col-name" type="text" placeholder="z. B. Indusi Magnet" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3.5 py-2.5 text-sm font-bold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="new-col-group" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">Tabelle</label>
+          <select id="new-col-group" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500">
+            <option value="main">Haupttabelle</option>
+            <option value="sub">Zusatztabelle</option>
+          </select>
+        </div>
+        <div>
+          <label for="new-col-sensors" class="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">Anzahl Eingabefelder</label>
+          <select id="new-col-sensors" class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500">
+            <option value="1">1 Feld</option>
+            <option value="2">2 Felder (1 &amp; 2)</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="cancel-add-col-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">Abbrechen</button>
+        <button type="button" id="confirm-add-col-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Bauteil anlegen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Modal: Speicher-Code kopieren / einfügen (für Google Sites & Gerätewechsel) -->
+  <div id="backup-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">Google Sites &amp; Backup</span>
+          <h3 class="text-lg font-bold text-zinc-900 dark:text-zinc-100">Messwerte &amp; Einstellungen sichern</h3>
+        </div>
+        <button type="button" id="close-backup-modal-btn" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+        Falls <strong>Google Sites</strong> den Browserspeicher beim kompletten Schließen des Browsers blockiert, kannst du hier deinen gesamten Stand (Messwerte, Dark/Light Mode &amp; eigene Tabellenwerte) als Text-Code kopieren und später wieder einfügen:
+      </p>
+
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="backup-code-textarea" class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Speicher-Code</label>
+          <button type="button" id="copy-backup-code-btn"
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer">
+            <span>Code kopieren</span>
+          </button>
+        </div>
+        <textarea id="backup-code-textarea" rows="4" spellcheck="false"
+          placeholder="Hier erscheint dein Speicher-Code oder du fügst einen gespeicherten Code ein..."
+          class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-zinc-300 dark:border-zinc-700 p-3 font-mono text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-sky-500"></textarea>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button type="button" id="clear-backup-input-btn"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
+          Feld leeren
+        </button>
+        <button type="button" id="restore-backup-code-btn"
+          class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
+          Code wiederherstellen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast-Benachrichtigung -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="bg-zinc-900 dark:bg-[#1f1f23] border border-zinc-700 text-zinc-100 px-4 py-3 rounded-xl shadow-2xl text-sm font-medium flex items-center gap-2.5">
+      <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+      <span id="toast-text">Gespeichert.</span>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY_VALUES = 'tfz_entered_values_v3';
+    const STORAGE_KEY_ACTIVE_BR = 'tfz_active_br_v3';
+    const STORAGE_KEY_CATALOG = 'tfz_catalog_v3';
+
+    // Spezielle Auswahl-ID für Raddurchmesser (keine BR, keine Grenzwerte, 8 Felder 1L..4R)
+    const WHEEL_DIAMETER_ID = 'raddurchmesser';
+    const WHEEL_AXLE_FIELDS = [
+      { key: '1L', label: '1L' },
+      { key: '1R', label: '1R' },
+      { key: '2L', label: '2L' },
+      { key: '2R', label: '2R' },
+      { key: '3L', label: '3L' },
+      { key: '3R', label: '3R' },
+      { key: '4L', label: '4L' },
+      { key: '4R', label: '4R' }
+    ];
+
+    /**
+     * Standard-Stammdaten (werden in SafeStorage gespeichert und können im Tabellen-Tab bearbeitet werden)
+     */
+    const DEFAULT_CATALOG = {
+      mainColumns: [
+        { id: 'fzMagnet', label: 'FzMagnet', sensorMode: 'dual_numbered' },
+        { id: 'lzbAntennen', label: 'LZB Antennen', sensorMode: 'lzb_es' },
+        { id: 'lzbRadar', label: 'LZB Radar', sensorMode: 'single' },
+        { id: 'integraEmpfaenger', label: 'Integra Empfänger', sensorMode: 'single' },
+        { id: 'integraMagnet', label: 'Integra Magnet', sensorMode: 'single' },
+        { id: 'zubKoppelspule', label: 'ZUB Koppelspule', sensorMode: 'single' },
+        { id: 'zubBalise', label: 'ZUB Balise', sensorMode: 'single' },
+        { id: 'etcsBalise', label: 'ETCS Balise', sensorMode: 'single' },
+        { id: 'etcsRadar', label: 'ETCS Radar', sensorMode: 'single' },
+        { id: 'aviAntenne', label: 'AVI-Antenne', sensorMode: 'single' },
+        { id: 'kvbAntennen', label: 'KVB Antennen', sensorMode: 'single' },
+        { id: 'kvbCrocodile', label: 'KVB Crocodile', sensorMode: 'single' },
+        { id: 'integraUmschalter', label: 'Integra Umschalter', sensorMode: 'single' }
+      ],
+      subColumns: [
+        { id: 'fzMagnet', label: 'FzMagnet', sensorMode: 'dual_numbered' },
+        { id: 'lzbAntennen', label: 'LZB Antennen', sensorMode: 'lzb_es' },
+        { id: 'lzbRadar', label: 'LZB Radar', sensorMode: 'single' },
+        { id: 'cau', label: 'CAU', sensorMode: 'single' },
+        { id: 'atb', label: 'ATB', sensorMode: 'single' }
+      ],
+      locos: [
+        {
+          id: '185.1-rcs',
+          name: '185.1 (RCS)',
+          tableGroup: 'main',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 170, plusTol: 0, minusTol: 20 },
+            lzbAntennen: { type: 'tolerance', nominal: 150, plusTol: 5, minusTol: 0 },
+            lzbRadar: { type: 'range', min: 200, max: 300 }
+          }
+        },
+        {
+          id: '185.1-siemens',
+          name: '185.1 (Siemens)',
+          tableGroup: 'main',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 150, plusTol: 0, minusTol: 15 },
+            lzbAntennen: { type: 'tolerance', nominal: 150, plusTol: 10, minusTol: 20 }
+          }
+        },
+        {
+          id: '185.1-frankreich',
+          name: '185.1 (Frankreich)',
+          tableGroup: 'main',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 150, plusTol: 0, minusTol: 15 },
+            lzbAntennen: { type: 'tolerance', nominal: 170, plusTol: 10, minusTol: 0 },
+            kvbAntennen: { type: 'tolerance', nominal: 248, plusTol: 10, minusTol: 10 },
+            kvbCrocodile: { type: 'tolerance', nominal: 62, plusTol: 5, minusTol: 0 },
+            integraUmschalter: { type: 'tolerance', nominal: 180, plusTol: 0, minusTol: 10 }
+          }
+        },
+        {
+          id: '185.1-schweiz',
+          name: '185.1 (Schweiz)',
+          tableGroup: 'main',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 150, plusTol: 0, minusTol: 15 },
+            lzbAntennen: { type: 'tolerance', nominal: 150, plusTol: 10, minusTol: 20 },
+            integraEmpfaenger: { type: 'tolerance', nominal: 130, plusTol: 2, minusTol: 10 },
+            integraMagnet: { type: 'tolerance', nominal: 130, plusTol: 5, minusTol: 10 },
+            zubKoppelspule: { type: 'tolerance', nominal: 195, plusTol: 5, minusTol: 45 },
+            zubBalise: { type: 'tolerance', nominal: 197, plusTol: 2, minusTol: 42 },
+            etcsBalise: { type: 'tolerance', nominal: 190, plusTol: 2, minusTol: 42 },
+            etcsRadar: { type: 'range', min: 350, max: 850 },
+            aviAntenne: { type: 'range', min: 150, max: 250 }
+          }
+        },
+        {
+          id: '185.2',
+          name: '185.2',
+          tableGroup: 'main',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 170, plusTol: 0, minusTol: 20 },
+            lzbAntennen: { type: 'tolerance', nominal: 150, plusTol: 5, minusTol: 0 },
+            lzbRadar: { type: 'range', min: 200, max: 300 }
+          }
+        },
+        {
+          id: '185.2-skandinavia',
+          name: '185.2 (Skandinavia)',
+          tableGroup: 'main',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 170, plusTol: 0, minusTol: -20 },
+            lzbAntennen: { type: 'tolerance', nominal: 150, plusTol: 5, minusTol: 0 },
+            lzbRadar: { type: 'range', min: 200, max: 300 }
+          }
+        },
+        {
+          id: '145',
+          name: '145',
+          tableGroup: 'main',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 150, plusTol: 0, minusTol: 5 },
+            lzbAntennen: { type: 'tolerance', nominal: 150, plusTol: 10, minusTol: 20 }
+          }
+        },
+        {
+          id: '482',
+          name: '482',
+          tableGroup: 'main',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 150, plusTol: 0, minusTol: 15 },
+            lzbAntennen: {
+              type: 'dual482',
+              e: { nominal: 150, plusTol: 10, minusTol: 0 },
+              s: { nominal: 150, plusTol: 10, minusTol: -15 }
+            }
+          }
+        },
+        {
+          id: '186',
+          name: '186',
+          tableGroup: 'sub',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 170, plusTol: 0, minusTol: 20 },
+            lzbAntennen: { type: 'tolerance', nominal: 170, plusTol: 15, minusTol: 10 },
+            lzbRadar: { type: 'range', min: 200, max: 300 },
+            cau: { type: 'tolerance', nominal: 185, plusTol: 15, minusTol: 10 },
+            atb: { type: 'tolerance', nominal: 170, plusTol: 5, minusTol: 5 }
+          }
+        },
+        {
+          id: '187',
+          name: '187',
+          tableGroup: 'sub',
+          specs: {
+            fzMagnet: { type: 'tolerance', nominal: 170, plusTol: 0, minusTol: 20 },
+            lzbAntennen: { type: 'tolerance', nominal: 170, plusTol: 15, minusTol: 0 },
+            lzbRadar: { type: 'range', min: 200, max: 300 },
+            cau: { type: 'tolerance', nominal: 170, plusTol: 10, minusTol: 0 }
+          }
+        }
+      ]
+    };
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function loadCatalog() {
+      try {
+        const raw = SafeStorage.get(STORAGE_KEY_CATALOG);
+        if (!raw) return deepClone(DEFAULT_CATALOG);
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.locos) && Array.isArray(parsed.mainColumns) && Array.isArray(parsed.subColumns)) {
+          return parsed;
+        }
+        return deepClone(DEFAULT_CATALOG);
+      } catch (e) {
+        return deepClone(DEFAULT_CATALOG);
+      }
+    }
+
+    function persistCatalog() {
+      try {
+        SafeStorage.set(STORAGE_KEY_CATALOG, JSON.stringify(catalog));
+      } catch (e) {}
+    }
+
+    function loadSavedValues() {
+      try {
+        const raw = SafeStorage.get(STORAGE_KEY_VALUES);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function persistEnteredValues() {
+      try {
+        SafeStorage.set(STORAGE_KEY_VALUES, JSON.stringify(enteredValues));
+      } catch (e) {}
+    }
+
+    function loadSavedActiveBr() {
+      try {
+        const savedId = SafeStorage.get(STORAGE_KEY_ACTIVE_BR) || '';
+        if (savedId === WHEEL_DIAMETER_ID) return savedId;
+        return catalog.locos.some((item) => item.id === savedId) ? savedId : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function persistActiveBr(brId) {
+      try {
+        SafeStorage.set(STORAGE_KEY_ACTIVE_BR, brId || '');
+      } catch (e) {}
+    }
+
+    let catalog = loadCatalog();
+    let activeTab = 'check';
+    let isTableEditMode = false;
+    let activeBrId = loadSavedActiveBr();
+    const enteredValues = loadSavedValues();
+
+    // DOM-Referenzen
+    const storageWarningBanner = document.getElementById('storage-warning-banner');
+    const storageWarningText = document.getElementById('storage-warning-text');
+    const dismissWarningBtn = document.getElementById('dismiss-warning-btn');
+
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const iconSun = document.getElementById('icon-sun');
+    const iconMoon = document.getElementById('icon-moon');
+    const themeToggleLabel = document.getElementById('theme-toggle-label');
+
+    const tabBtnCheck = document.getElementById('tab-btn-check');
+    const tabBtnTable = document.getElementById('tab-btn-table');
+    const tabPanelCheck = document.getElementById('tab-panel-check');
+    const tabPanelTable = document.getElementById('tab-panel-table');
+
+    const brSelect = document.getElementById('br-select');
+    const resetBtn = document.getElementById('reset-btn');
+    const emptyBrState = document.getElementById('empty-br-state');
+    const activeBrWorkspace = document.getElementById('active-br-workspace');
+    const jumpToTableLink = document.getElementById('jump-to-table-link');
+    const measurementsContainer = document.getElementById('measurements-container');
+    const evaluationLegend = document.getElementById('evaluation-legend');
+
+    const toggleEditTableBtn = document.getElementById('toggle-edit-table-btn');
+    const toggleEditTableLabel = document.getElementById('toggle-edit-table-label');
+    const addLocoBtn = document.getElementById('add-loco-btn');
+    const addColumnBtn = document.getElementById('add-column-btn');
+    const resetCatalogBtn = document.getElementById('reset-catalog-btn');
+    const tableModeHint = document.getElementById('table-mode-hint');
+
+    const mainTableHead = document.getElementById('main-table-head');
+    const mainTableBody = document.getElementById('main-table-body');
+    const subTableHead = document.getElementById('sub-table-head');
+    const subTableBody = document.getElementById('sub-table-body');
+
+    const toastEl = document.getElementById('toast');
+    const toastTextEl = document.getElementById('toast-text');
+
+    // Hinweis-Banner nach 10 Sekunden ausblenden
+    let warningHideTimeout = null;
+    function dismissStorageWarning() {
+      if (!storageWarningBanner) return;
+      clearTimeout(warningHideTimeout);
+      storageWarningBanner.classList.remove('max-h-40', 'opacity-100', 'mb-6');
+      storageWarningBanner.classList.add('max-h-0', 'opacity-0', 'mb-0', 'pointer-events-none');
+    }
+
+    function syncThemeToggleUI() {
+      const isDark = document.documentElement.classList.contains('dark');
+      if (isDark) {
+        iconSun.classList.remove('hidden');
+        iconMoon.classList.add('hidden');
+        themeToggleLabel.textContent = 'Light Mode';
+      } else {
+        iconSun.classList.add('hidden');
+        iconMoon.classList.remove('hidden');
+        themeToggleLabel.textContent = 'Dark Mode';
+      }
+    }
+
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const willBeDark = !htmlEl.classList.contains('dark');
+      htmlEl.classList.toggle('dark', willBeDark);
+      SafeStorage.set('tfz-theme', willBeDark ? 'dark' : 'light');
+      syncThemeToggleUI();
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const activeClasses = ['bg-sky-600', 'text-white', 'shadow-sm'];
+      const inactiveClasses = ['text-zinc-600', 'dark:text-zinc-400', 'hover:text-zinc-900', 'dark:hover:text-zinc-100', 'hover:bg-zinc-200/70', 'dark:hover:bg-[#18181b]'];
+
+      if (tabName === 'check') {
+        tabPanelCheck.classList.remove('hidden');
+        tabPanelTable.classList.add('hidden');
+        tabBtnCheck.setAttribute('aria-selected', 'true');
+        tabBtnTable.setAttribute('aria-selected', 'false');
+
+        tabBtnCheck.classList.remove(...inactiveClasses);
+        tabBtnCheck.classList.add(...activeClasses);
+        tabBtnTable.classList.remove(...activeClasses);
+        tabBtnTable.classList.add(...inactiveClasses);
+      } else {
+        tabPanelCheck.classList.add('hidden');
+        tabPanelTable.classList.remove('hidden');
+        tabBtnCheck.setAttribute('aria-selected', 'false');
+        tabBtnTable.setAttribute('aria-selected', 'true');
+
+        tabBtnTable.classList.remove(...inactiveClasses);
+        tabBtnTable.classList.add(...activeClasses);
+        tabBtnCheck.classList.remove(...activeClasses);
+        tabBtnCheck.classList.add(...inactiveClasses);
+      }
+    }
+
+    function fmtNum(n) {
+      return Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',');
+    }
+
+    function computeMinMax(spec) {
+      if (!spec) return null;
+      if (spec.type === 'range') {
+        return { min: Number(spec.min), max: Number(spec.max) };
+      }
+      if (spec.type === 'tolerance') {
+        const nom = Number(spec.nominal);
+        const plus = Number(spec.plusTol);
+        const minus = Number(spec.minusTol);
+        return {
+          min: nom - minus,
+          max: nom + plus
+        };
+      }
+      return null;
+    }
+
+    /**
+     * Erzeugt die gruppierten Messkarten-Definitionen für eine Baureihe.
+     * Mehrfach-Bauteile (z. B. FzMagnet 1 & 2, LZB Empfangsantenne 1 & 2, LZB Sendeantenne 1 & 2)
+     * werden in einer gemeinsamen Karte mit mehreren nummerierten Eingabefeldern & Markern dargestellt.
+     */
+    function buildMeasurementGroupsForLoco(br) {
+      if (!br) return [];
+      const cols = br.tableGroup === 'sub' ? catalog.subColumns : catalog.mainColumns;
+      const groups = [];
+
+      cols.forEach((col) => {
+        const spec = br.specs ? br.specs[col.id] : null;
+        if (!spec) return;
+
+        if (col.sensorMode === 'dual_numbered') {
+          const bounds = computeMinMax(spec);
+          if (!bounds) return;
+          groups.push({
+            groupKey: `${col.id}_group`,
+            label: col.label,
+            ...spec,
+            ...bounds,
+            inputs: [
+              { key: `${col.id}_1`, badge: '1' },
+              { key: `${col.id}_2`, badge: '2' }
+            ]
+          });
+        } else if (col.sensorMode === 'lzb_es') {
+          if (spec.type === 'dual482' && spec.e && spec.s) {
+            const boundsE = computeMinMax({ type: 'tolerance', ...spec.e });
+            const boundsS = computeMinMax({ type: 'tolerance', ...spec.s });
+            groups.push({
+              groupKey: `${col.id}_e_group`,
+              label: 'LZB Empfangsantenne',
+              type: 'tolerance',
+              ...spec.e,
+              ...boundsE,
+              inputs: [
+                { key: `${col.id}_e1`, badge: '1' },
+                { key: `${col.id}_e2`, badge: '2' }
+              ]
+            });
+            groups.push({
+              groupKey: `${col.id}_s_group`,
+              label: 'LZB Sendeantenne',
+              type: 'tolerance',
+              ...spec.s,
+              ...boundsS,
+              inputs: [
+                { key: `${col.id}_s1`, badge: '1' },
+                { key: `${col.id}_s2`, badge: '2' }
+              ]
+            });
+          } else {
+            const bounds = computeMinMax(spec);
+            if (!bounds) return;
+            groups.push({
+              groupKey: `${col.id}_e_group`,
+              label: 'LZB Empfangsantenne',
+              ...spec,
+              ...bounds,
+              inputs: [
+                { key: `${col.id}_e1`, badge: '1' },
+                { key: `${col.id}_e2`, badge: '2' }
+              ]
+            });
+            groups.push({
+              groupKey: `${col.id}_s_group`,
+              label: 'LZB Sendeantenne',
+              ...spec,
+              ...bounds,
+              inputs: [
+                { key: `${col.id}_s1`, badge: '1' },
+                { key: `${col.id}_s2`, badge: '2' }
+              ]
+            });
+          }
+        } else {
+          const bounds = computeMinMax(spec);
+          if (!bounds) return;
+          groups.push({
+            groupKey: `${col.id}_group`,
+            label: col.label,
+            ...spec,
+            ...bounds,
+            inputs: [
+              { key: col.id, badge: null }
+            ]
+          });
+        }
+      });
+
+      return groups;
+    }
+
+    function evaluateMeasurement(groupSpec, rawValue) {
+      if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+        return { status: 'empty' };
+      }
+
+      const normalized = String(rawValue).replace(',', '.');
+      const val = parseFloat(normalized);
+
+      if (Number.isNaN(val)) {
+        return { status: 'empty' };
+      }
+
+      const { min, max } = groupSpec;
+
+      if (val < min) {
+        const diff = min - val;
+        return {
+          status: 'too_low',
+          value: val,
+          label: 'Zu niedrig',
+          detail: `${fmtNum(diff)} mm unter Minimum (${min} mm)`
+        };
+      }
+      if (val > max) {
+        const diff = val - max;
+        return {
+          status: 'too_high',
+          value: val,
+          label: 'Zu hoch',
+          detail: `${fmtNum(diff)} mm über Maximum (${max} mm)`
+        };
+      }
+
+      if (groupSpec.type === 'tolerance' && val === Number(groupSpec.nominal)) {
+        return {
+          status: 'ok',
+          value: val,
+          label: 'In Ordnung',
+          detail: `Exakt auf Sollmaß (${groupSpec.nominal} mm)`
+        };
+      }
+
+      return {
+        status: 'ok',
+        value: val,
+        label: 'In Ordnung',
+        detail: `Im Bereich ${min} – ${max} mm`
+      };
+    }
+
+    function getGaugePositionPercent(groupSpec, val) {
+      const { min, max } = groupSpec;
+      const span = max - min || 1;
+      const padSpan = span * 0.3333;
+
+      if (val < min) {
+        const ratio = Math.max(0, 1 - (min - val) / padSpan);
+        return ratio * 20;
+      }
+      if (val > max) {
+        const ratio = Math.min(1, (val - max) / padSpan);
+        return 80 + ratio * 20;
+      }
+      return 20 + ((val - min) / span) * 60;
+    }
+
+    function populateBrDropdown() {
+      brSelect.innerHTML = '';
+
+      const placeholderOpt = document.createElement('option');
+      placeholderOpt.value = '';
+      placeholderOpt.textContent = '-- Bitte Baureihe auswählen --';
+      if (!activeBrId) placeholderOpt.selected = true;
+      brSelect.appendChild(placeholderOpt);
+
+      // Raddurchmesser ganz oben im Dropdown (ohne BR-Präfix, ohne Grenzwerte)
+      const wheelOpt = document.createElement('option');
+      wheelOpt.value = WHEEL_DIAMETER_ID;
+      wheelOpt.textContent = 'Raddurchmesser';
+      if (activeBrId === WHEEL_DIAMETER_ID) wheelOpt.selected = true;
+      brSelect.appendChild(wheelOpt);
+
+      catalog.locos.forEach((br) => {
+        const opt = document.createElement('option');
+        opt.value = br.id;
+        opt.textContent = `BR ${br.name}`;
+        if (br.id === activeBrId) opt.selected = true;
+        brSelect.appendChild(opt);
+      });
+    }
+
+    function selectBaureihe(brId) {
+      activeBrId = brId || '';
+      persistActiveBr(activeBrId);
+      brSelect.value = activeBrId;
+
+      if (!activeBrId) {
+        emptyBrState.classList.remove('hidden');
+        activeBrWorkspace.classList.add('hidden');
+        resetBtn.disabled = true;
+        highlightActiveRowInTables();
+        return;
+      }
+
+      emptyBrState.classList.add('hidden');
+      activeBrWorkspace.classList.remove('hidden');
+      resetBtn.disabled = false;
+
+      if (activeBrId === WHEEL_DIAMETER_ID) {
+        renderWheelDiameterCards();
+      } else {
+        renderMeasurementCards();
+      }
+      highlightActiveRowInTables();
+    }
+
+    /**
+     * Rendert die 8 Eingabefelder für "Raddurchmesser" (1L, 1R, 2L, 2R, 3L, 3R, 4L, 4R)
+     * Ohne Grenzwerte und mit dauerhafter Speicherung.
+     */
+    function renderWheelDiameterCards() {
+      measurementsContainer.innerHTML = '';
+      if (evaluationLegend) {
+        evaluationLegend.classList.add('hidden');
+      }
+
+      if (!enteredValues[WHEEL_DIAMETER_ID]) {
+        enteredValues[WHEEL_DIAMETER_ID] = {};
+      }
+
+      const card = document.createElement('div');
+      card.className = 'md:col-span-2 bg-white dark:bg-[#141416] border-2 border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-6 shadow-sm dark:shadow-lg space-y-4';
+
+      const rowsHtml = WHEEL_AXLE_FIELDS.map((item) => {
+        const val = enteredValues[WHEEL_DIAMETER_ID][item.key] ?? '';
+        return `
+          <div class="relative flex items-center">
+            <span class="absolute left-3.5 inline-flex items-center justify-center min-w-[2.25rem] h-7 px-2 rounded-lg bg-zinc-200 dark:bg-zinc-800 font-mono text-xs sm:text-sm font-extrabold text-zinc-700 dark:text-zinc-200 select-none">
+              ${item.label}
+            </span>
+            <input
+              id="wheel-input-${item.key}"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              aria-label="Raddurchmesser ${item.label}"
+              placeholder="Wert eingeben..."
+              value="${val}"
+              class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border-2 border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono text-xl sm:text-2xl font-bold pl-16 pr-14 py-3 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 transition-colors"
+            />
+            <span class="absolute right-4 font-mono text-sm font-semibold text-zinc-400 dark:text-zinc-500 pointer-events-none">mm</span>
+          </div>
+        `;
+      }).join('');
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 leading-snug">Raddurchmesser</h3>
+          <span class="text-xs text-zinc-400 dark:text-zinc-500 font-mono">1L – 4R (mm)</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          ${rowsHtml}
+        </div>
+      `;
+
+      measurementsContainer.appendChild(card);
+
+      WHEEL_AXLE_FIELDS.forEach((item) => {
+        const inputEl = card.querySelector(`#wheel-input-${item.key}`);
+        inputEl.addEventListener('input', (e) => {
+          const cleaned = e.target.value.replace(/[^0-9.,-]/g, '');
+          if (cleaned !== e.target.value) {
+            e.target.value = cleaned;
+          }
+          enteredValues[WHEEL_DIAMETER_ID][item.key] = cleaned;
+          persistEnteredValues();
+        });
+      });
+    }
+
+    /**
+     * Rendert alle gruppierten Messkarten für die aktuell gewählte Baureihe
+     */
+    function renderMeasurementCards() {
+      const br = catalog.locos.find((item) => item.id === activeBrId);
+      if (!br) return;
+
+      if (evaluationLegend) {
+        evaluationLegend.classList.remove('hidden');
+      }
+
+      const groups = buildMeasurementGroupsForLoco(br);
+      measurementsContainer.innerHTML = '';
+
+      if (!enteredValues[br.id]) {
+        enteredValues[br.id] = {};
+      }
+
+      if (groups.length === 0) {
+        measurementsContainer.innerHTML = `
+          <div class="col-span-full bg-white dark:bg-[#141416] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+            Für diese Baureihe sind aktuell keine Messpunkte hinterlegt. Du kannst im Tab <strong>„Übersichtstabelle (Gesamt)“</strong> Werte eintragen.
+          </div>
+        `;
+        return;
+      }
+
+      groups.forEach((group) => {
+        const isMulti = group.inputs.length > 1;
+        const card = document.createElement('div');
+        card.id = `card-${group.groupKey}`;
+        card.className = 'bg-white dark:bg-[#141416] border-2 border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-sm dark:shadow-lg transition-colors duration-200 flex flex-col justify-between gap-4';
+
+        const span = group.max - group.min || 1;
+        let nominalMarkerHtml = '';
+        if (group.type === 'tolerance') {
+          const nomPos = 20 + ((Number(group.nominal) - group.min) / span) * 60;
+          nominalMarkerHtml = `
+            <div class="absolute top-0 bottom-0 w-0.5 bg-sky-600 dark:bg-sky-300 z-10" style="left: ${nomPos}%;" title="Sollmaß: ${group.nominal} mm">
+              <span class="absolute -top-5 -translate-x-1/2 text-[10px] font-mono font-bold text-sky-700 dark:text-sky-300 whitespace-nowrap">Soll ${group.nominal}</span>
+            </div>
+          `;
+        }
+
+        // Eingabefelder (1 Feld bei Einzel-Sensor, 2 nummerierte Felder bei Doppel-Sensor)
+        const inputsHtml = group.inputs.map((inp) => {
+          const currentVal = enteredValues[br.id][inp.key] ?? '';
+          const numberPrefix = inp.badge
+            ? `<span class="absolute left-3.5 inline-flex items-center justify-center w-7 h-7 rounded-lg bg-zinc-200 dark:bg-zinc-800 font-mono text-sm font-extrabold text-zinc-700 dark:text-zinc-200 select-none">${inp.badge}</span>`
+            : '';
+          const leftPadClass = inp.badge ? 'pl-13' : 'pl-4';
+          const ariaLabel = inp.badge ? `${group.label} ${inp.badge} in mm` : `${group.label} in mm`;
+
+          return `
+            <div>
+              <div class="relative flex items-center">
+                ${numberPrefix}
+                <input
+                  id="input-${inp.key}"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  aria-label="${ariaLabel}"
+                  placeholder="Wert eingeben..."
+                  value="${currentVal}"
+                  class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border-2 border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono text-xl sm:text-2xl font-bold ${leftPadClass} pr-14 py-3 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 transition-colors"
+                />
+                <span class="absolute right-4 font-mono text-sm font-semibold text-zinc-400 dark:text-zinc-500 pointer-events-none">mm</span>
+              </div>
+              <p id="detail-${inp.key}" class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 min-h-[1rem]"></p>
+            </div>
+          `;
+        }).join('');
+
+        // Marker auf der Toleranzleiste (mit 1 / 2 beschriftet bei Mehrfach-Bauteilen)
+        const pointersHtml = group.inputs.map((inp) => {
+          if (inp.badge) {
+            return `
+              <div id="pointer-${inp.key}" class="hidden absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full text-white font-mono text-[10px] font-extrabold flex items-center justify-center border-2 border-zinc-900 dark:border-[#09090b] shadow-md z-20 transition-all duration-150">
+                ${inp.badge}
+              </div>
+            `;
+          }
+          return `
+            <div id="pointer-${inp.key}" class="hidden absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-2 border-zinc-900 dark:border-[#09090b] shadow-md z-20 transition-all duration-150"></div>
+          `;
+        }).join('');
+
+        card.innerHTML = `
+          <div>
+            <!-- Kopfzeile: Komponentenname + Status-Badge -->
+            <div class="flex items-start justify-between gap-3 mb-4 min-h-[1.75rem]">
+              <div>
+                <h3 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 leading-snug">${group.label}</h3>
+              </div>
+              <span id="badge-${group.groupKey}" class="hidden shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold"></span>
+            </div>
+
+            <!-- Eingabefelder -->
+            <div class="${isMulti ? 'space-y-3' : ''}">
+              ${inputsHtml}
+            </div>
+          </div>
+
+          <!-- Kompakter visueller Toleranz-Balken -->
+          <div class="pt-4">
+            <div class="relative h-3.5 rounded-full bg-zinc-200 dark:bg-[#09090b] border border-zinc-300 dark:border-zinc-800 overflow-visible">
+              <div class="absolute inset-y-0 left-0 w-[20%] bg-rose-200/80 dark:bg-rose-950/75 rounded-l-full border-r border-zinc-300 dark:border-zinc-700"></div>
+              <div class="absolute inset-y-0 left-[20%] w-[60%] bg-emerald-400/35 dark:bg-emerald-500/30"></div>
+              <div class="absolute inset-y-0 right-0 w-[20%] bg-rose-200/80 dark:bg-rose-950/75 rounded-r-full border-l border-zinc-300 dark:border-zinc-700"></div>
+
+              ${nominalMarkerHtml}
+              ${pointersHtml}
+            </div>
+
+            <div class="flex justify-between text-[11px] font-mono text-zinc-500 dark:text-zinc-400 mt-1.5 px-[16%]">
+              <span>${group.min}</span>
+              <span>${group.max}</span>
+            </div>
+          </div>
+        `;
+
+        measurementsContainer.appendChild(card);
+
+        group.inputs.forEach((inp) => {
+          const inputEl = card.querySelector(`#input-${inp.key}`);
+          inputEl.addEventListener('input', (e) => {
+            const cleaned = e.target.value.replace(/[^0-9.,-]/g, '');
+            if (cleaned !== e.target.value) {
+              e.target.value = cleaned;
+            }
+            enteredValues[br.id][inp.key] = cleaned;
+            persistEnteredValues();
+            applyGroupEvaluation(br.id, group);
+          });
+        });
+
+        applyGroupEvaluation(br.id, group);
+      });
+    }
+
+    /**
+     * Bewertet alle Eingabefelder einer Karte (1 oder 2 Sensoren) und aktualisiert Karte, Inputs & Marker
+     */
+    function applyGroupEvaluation(brId, group) {
+      const card = document.getElementById(`card-${group.groupKey}`);
+      const badge = document.getElementById(`badge-${group.groupKey}`);
+      if (!card || !badge) return;
+
+      const results = group.inputs.map((inp) => {
+        const rawVal = enteredValues[brId] ? enteredValues[brId][inp.key] : '';
+        return {
+          inp,
+          res: evaluateMeasurement(group, rawVal)
+        };
+      });
+
+      // Einzelne Inputs & Marker aktualisieren
+      results.forEach(({ inp, res }) => {
+        const inputEl = document.getElementById(`input-${inp.key}`);
+        const detailEl = document.getElementById(`detail-${inp.key}`);
+        const pointerEl = document.getElementById(`pointer-${inp.key}`);
+        if (!inputEl || !detailEl || !pointerEl) return;
+
+        const leftPadClass = inp.badge ? 'pl-13' : 'pl-4';
+        inputEl.className = `w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border-2 text-zinc-900 dark:text-zinc-100 font-mono text-xl sm:text-2xl font-bold ${leftPadClass} pr-14 py-3 focus:outline-none transition-colors`;
+
+        if (res.status === 'empty') {
+          inputEl.classList.add('border-zinc-300', 'dark:border-zinc-700', 'focus:border-sky-500', 'dark:focus:border-sky-400');
+          detailEl.className = 'text-xs text-zinc-500 dark:text-zinc-400 mt-1 min-h-[1rem]';
+          detailEl.textContent = '';
+          pointerEl.classList.add('hidden');
+          return;
+        }
+
+        const posPercent = getGaugePositionPercent(group, res.value);
+        pointerEl.style.left = `${posPercent}%`;
+        pointerEl.classList.remove('hidden', 'bg-emerald-500', 'bg-emerald-400', 'bg-rose-500');
+
+        if (res.status === 'ok') {
+          inputEl.classList.add('border-emerald-500', 'focus:border-emerald-600', 'dark:focus:border-emerald-400');
+          detailEl.className = 'text-xs font-medium text-emerald-700 dark:text-emerald-300 mt-1 min-h-[1rem]';
+          detailEl.textContent = res.detail;
+          pointerEl.classList.add('bg-emerald-500', 'dark:bg-emerald-400');
+        } else {
+          inputEl.classList.add('border-rose-500', 'focus:border-rose-600', 'dark:focus:border-rose-400');
+          detailEl.className = 'text-xs font-semibold text-rose-700 dark:text-rose-300 mt-1 min-h-[1rem]';
+          detailEl.textContent = res.detail;
+          pointerEl.classList.add('bg-rose-500');
+        }
+      });
+
+      // Gesamtstatus der Karte & Badge bestimmen
+      const nonEmpty = results.filter((r) => r.res.status !== 'empty');
+      card.className = 'bg-white dark:bg-[#141416] border-2 rounded-2xl p-4 sm:p-5 shadow-sm dark:shadow-lg transition-colors duration-200 flex flex-col justify-between gap-4';
+
+      if (nonEmpty.length === 0) {
+        card.classList.add('border-zinc-200', 'dark:border-zinc-800');
+        badge.className = 'hidden shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold';
+        badge.innerHTML = '';
+        return;
+      }
+
+      const errorItems = nonEmpty.filter((r) => r.res.status === 'too_low' || r.res.status === 'too_high');
+
+      if (errorItems.length > 0) {
+        card.classList.add('border-rose-500/90', 'dark:border-rose-600/80', 'bg-rose-50/40', 'dark:bg-rose-950/15');
+        badge.className = 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-500/40';
+
+        let badgeLabel = errorItems[0].res.label;
+        if (group.inputs.length > 1) {
+          if (errorItems.length === 1) {
+            badgeLabel = `${errorItems[0].inp.badge}: ${errorItems[0].res.label}`;
+          } else {
+            badgeLabel = errorItems.map((e) => `${e.inp.badge}: ${e.res.label}`).join(' · ');
+          }
+        }
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 dark:bg-rose-400"></span>${badgeLabel}`;
+      } else {
+        card.classList.add('border-emerald-500/80', 'dark:border-emerald-600/70', 'bg-emerald-50/40', 'dark:bg-emerald-950/15');
+        badge.className = 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>In Ordnung`;
+      }
+    }
+
+    /**
+     * Formatiert eine Spezifikation für die Tabellenanzeige
+     */
+    function formatSpecForTable(spec) {
+      if (!spec) return null;
+      if (spec.type === 'range') {
+        return `<span class="text-sky-700 dark:text-sky-300">${spec.min} – ${spec.max}</span>`;
+      }
+      if (spec.type === 'dual482' && spec.e && spec.s) {
+        const formatPart = (p) => {
+          const plusStr = `+${p.plusTol}`;
+          const minusStr = p.minusTol === 0 ? '-0' : (p.minusTol < 0 ? `${Math.abs(p.minusTol)}` : `-${p.minusTol}`);
+          return `${p.nominal} ${plusStr}/${minusStr}`;
+        };
+        return `
+          <div><span class="text-sky-700 dark:text-sky-300 font-semibold">E:</span> ${formatPart(spec.e)}</div>
+          <div><span class="text-sky-700 dark:text-sky-300 font-semibold">S:</span> ${formatPart(spec.s)}</div>
+        `;
+      }
+      if (spec.type === 'tolerance') {
+        const plusStr = `+${spec.plusTol}`;
+        const minusStr = spec.minusTol === 0 ? '-0' : (spec.minusTol < 0 ? `${Math.abs(spec.minusTol)}` : `-${spec.minusTol}`);
+        return `${spec.nominal} ${plusStr}/${minusStr}`;
+      }
+      return null;
+    }
+
+    function renderReferenceTable(headEl, bodyEl, columns, rows, groupName) {
+      let headHtml = `<th class="py-3 px-4 font-bold whitespace-nowrap sticky left-0 bg-zinc-100 dark:bg-[#1f1f23] z-10 border-r border-zinc-200 dark:border-zinc-700">Lok-BR</th>`;
+      columns.forEach((col) => {
+        headHtml += `<th class="py-3 px-3.5 font-semibold whitespace-nowrap border-r border-zinc-200/80 dark:border-zinc-700/60 last:border-r-0">${col.label}</th>`;
+      });
+      headEl.innerHTML = headHtml;
+
+      bodyEl.innerHTML = '';
+      rows.forEach((br) => {
+        const tr = document.createElement('tr');
+        tr.dataset.rowBrId = br.id;
+        tr.className = isTableEditMode
+          ? 'group hover:bg-amber-50/60 dark:hover:bg-amber-950/20 transition'
+          : 'group hover:bg-sky-50/80 dark:hover:bg-[#1e1e24] transition cursor-pointer';
+
+        let cellsHtml = `
+          <td class="py-3 px-4 font-sans font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap sticky left-0 bg-white dark:bg-[#141416] z-10 border-r border-zinc-200 dark:border-zinc-800 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span>${br.name}</span>
+              ${isTableEditMode
+                ? `<button type="button" data-del-loco="${br.id}" title="Baureihe löschen" class="text-rose-500 hover:text-rose-700 text-xs px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/50 cursor-pointer">✕</button>`
+                : `<span class="text-[11px] font-normal text-sky-600 dark:text-sky-400 opacity-0 group-hover:opacity-100 transition">Prüfen →</span>`
+              }
+            </div>
+          </td>
+        `;
+
+        columns.forEach((col) => {
+          const spec = br.specs ? br.specs[col.id] : null;
+          const formatted = formatSpecForTable(spec);
+          const editHighlight = isTableEditMode ? 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-sky-500' : '';
+
+          if (!formatted) {
+            cellsHtml += `<td data-edit-br="${br.id}" data-edit-col="${col.id}" class="py-3 px-3.5 cell-na border-r border-zinc-200/80 dark:border-zinc-800/80 last:border-r-0 ${editHighlight}" aria-label="Nicht zutreffend">${isTableEditMode ? '<span class="text-[10px] font-sans text-zinc-400">+</span>' : ''}</td>`;
+          } else {
+            cellsHtml += `<td data-edit-br="${br.id}" data-edit-col="${col.id}" class="py-2.5 px-3.5 whitespace-nowrap text-zinc-800 dark:text-zinc-200 border-r border-zinc-200/80 dark:border-zinc-800/80 last:border-r-0 ${editHighlight}">${formatted}</td>`;
+          }
+        });
+
+        tr.innerHTML = cellsHtml;
+
+        if (!isTableEditMode) {
+          tr.addEventListener('click', () => {
+            selectBaureihe(br.id);
+            switchTab('check');
+            showToast(`BR ${br.name} ausgewählt.`);
+          });
+        } else {
+          tr.querySelectorAll('td[data-edit-col]').forEach((td) => {
+            td.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openCellEditModal(td.dataset.editBr, td.dataset.editCol);
+            });
+          });
+          const delBtn = tr.querySelector('button[data-del-loco]');
+          if (delBtn) {
+            delBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              catalog.locos = catalog.locos.filter((item) => item.id !== br.id);
+              persistCatalog();
+              if (activeBrId === br.id) {
+                selectBaureihe('');
+              }
+              populateBrDropdown();
+              buildAllReferenceTables();
+              showToast(`Baureihe ${br.name} entfernt.`);
+            });
+          }
+        }
+
+        bodyEl.appendChild(tr);
+      });
+    }
+
+    function highlightActiveRowInTables() {
+      document.querySelectorAll('tr[data-row-br-id]').forEach((tr) => {
+        if (tr.dataset.rowBrId === activeBrId) {
+          tr.classList.add('bg-sky-50/70', 'dark:bg-[#1a1a22]');
+        } else {
+          tr.classList.remove('bg-sky-50/70', 'dark:bg-[#1a1a22]');
+        }
+      });
+    }
+
+    function buildAllReferenceTables() {
+      const mainRows = catalog.locos.filter((br) => br.tableGroup === 'main');
+      const subRows = catalog.locos.filter((br) => br.tableGroup === 'sub');
+
+      renderReferenceTable(mainTableHead, mainTableBody, catalog.mainColumns, mainRows, 'main');
+      renderReferenceTable(subTableHead, subTableBody, catalog.subColumns, subRows, 'sub');
+      highlightActiveRowInTables();
+    }
+
+    /**
+     * Bearbeitungsmodus der Übersichtstabelle umschalten
+     */
+    function toggleTableEditMode() {
+      isTableEditMode = !isTableEditMode;
+      if (isTableEditMode) {
+        toggleEditTableLabel.textContent = 'Bearbeitung beenden';
+        toggleEditTableBtn.classList.remove('bg-sky-600', 'hover:bg-sky-500');
+        toggleEditTableBtn.classList.add('bg-amber-600', 'hover:bg-amber-500');
+        addLocoBtn.classList.remove('hidden');
+        addColumnBtn.classList.remove('hidden');
+        resetCatalogBtn.classList.remove('hidden');
+        tableModeHint.textContent = 'Bearbeitungsmodus aktiv: Klicken Sie auf eine beliebige Zelle, um Werte zu ändern, oder fügen Sie neue Baureihen/Bauteile hinzu.';
+      } else {
+        toggleEditTableLabel.textContent = 'Tabelle bearbeiten';
+        toggleEditTableBtn.classList.remove('bg-amber-600', 'hover:bg-amber-500');
+        toggleEditTableBtn.classList.add('bg-sky-600', 'hover:bg-sky-500');
+        addLocoBtn.classList.add('hidden');
+        addColumnBtn.classList.add('hidden');
+        resetCatalogBtn.classList.add('hidden');
+        tableModeHint.textContent = 'Klicken Sie auf eine Baureihen-Zeile, um direkt zur Messwertprüfung zu wechseln – oder aktivieren Sie den Bearbeitungsmodus.';
+      }
+      buildAllReferenceTables();
+    }
+
+    /**
+     * Zellen-Editor Modal Logik
+     */
+    const cellEditModal = document.getElementById('cell-edit-modal');
+    const cellModalTitle = document.getElementById('cell-modal-title');
+    const cellTypeSelect = document.getElementById('cell-type-select');
+    const cellInputsTolerance = document.getElementById('cell-inputs-tolerance');
+    const cellInputsRange = document.getElementById('cell-inputs-range');
+    const cellInputsDual = document.getElementById('cell-inputs-dual');
+
+    let editingCellContext = null;
+
+    function syncCellModalInputsVisibility() {
+      const t = cellTypeSelect.value;
+      cellInputsTolerance.classList.toggle('hidden', t !== 'tolerance');
+      cellInputsRange.classList.toggle('hidden', t !== 'range');
+      cellInputsDual.classList.toggle('hidden', t !== 'dual482');
+    }
+
+    function openCellEditModal(brId, colId) {
+      const br = catalog.locos.find((item) => item.id === brId);
+      if (!br) return;
+      const cols = br.tableGroup === 'sub' ? catalog.subColumns : catalog.mainColumns;
+      const col = cols.find((c) => c.id === colId);
+      if (!col) return;
+
+      editingCellContext = { brId, colId };
+      cellModalTitle.textContent = `BR ${br.name} – ${col.label}`;
+
+      const spec = br.specs ? br.specs[colId] : null;
+      if (!spec) {
+        cellTypeSelect.value = 'none';
+        document.getElementById('cell-tol-nominal').value = 150;
+        document.getElementById('cell-tol-plus').value = 10;
+        document.getElementById('cell-tol-minus').value = 0;
+        document.getElementById('cell-range-min').value = 200;
+        document.getElementById('cell-range-max').value = 300;
+        document.getElementById('cell-dual-e-nom').value = 150;
+        document.getElementById('cell-dual-e-plus').value = 10;
+        document.getElementById('cell-dual-e-minus').value = 0;
+        document.getElementById('cell-dual-s-nom').value = 150;
+        document.getElementById('cell-dual-s-plus').value = 10;
+        document.getElementById('cell-dual-s-minus').value = -15;
+      } else if (spec.type === 'tolerance') {
+        cellTypeSelect.value = 'tolerance';
+        document.getElementById('cell-tol-nominal').value = spec.nominal;
+        document.getElementById('cell-tol-plus').value = spec.plusTol;
+        document.getElementById('cell-tol-minus').value = spec.minusTol;
+      } else if (spec.type === 'range') {
+        cellTypeSelect.value = 'range';
+        document.getElementById('cell-range-min').value = spec.min;
+        document.getElementById('cell-range-max').value = spec.max;
+      } else if (spec.type === 'dual482') {
+        cellTypeSelect.value = 'dual482';
+        document.getElementById('cell-dual-e-nom').value = spec.e.nominal;
+        document.getElementById('cell-dual-e-plus').value = spec.e.plusTol;
+        document.getElementById('cell-dual-e-minus').value = spec.e.minusTol;
+        document.getElementById('cell-dual-s-nom').value = spec.s.nominal;
+        document.getElementById('cell-dual-s-plus').value = spec.s.plusTol;
+        document.getElementById('cell-dual-s-minus').value = spec.s.minusTol;
+      }
+
+      syncCellModalInputsVisibility();
+      cellEditModal.classList.remove('hidden');
+    }
+
+    cellTypeSelect.addEventListener('change', syncCellModalInputsVisibility);
+    document.getElementById('cancel-cell-modal-btn').addEventListener('click', () => {
+      cellEditModal.classList.add('hidden');
+    });
+
+    document.getElementById('save-cell-modal-btn').addEventListener('click', () => {
+      if (!editingCellContext) return;
+      const br = catalog.locos.find((item) => item.id === editingCellContext.brId);
+      if (!br) return;
+      if (!br.specs) br.specs = {};
+
+      const type = cellTypeSelect.value;
+      if (type === 'none') {
+        delete br.specs[editingCellContext.colId];
+      } else if (type === 'tolerance') {
+        br.specs[editingCellContext.colId] = {
+          type: 'tolerance',
+          nominal: parseFloat(document.getElementById('cell-tol-nominal').value) || 0,
+          plusTol: parseFloat(document.getElementById('cell-tol-plus').value) || 0,
+          minusTol: parseFloat(document.getElementById('cell-tol-minus').value) || 0
+        };
+      } else if (type === 'range') {
+        br.specs[editingCellContext.colId] = {
+          type: 'range',
+          min: parseFloat(document.getElementById('cell-range-min').value) || 0,
+          max: parseFloat(document.getElementById('cell-range-max').value) || 0
+        };
+      } else if (type === 'dual482') {
+        br.specs[editingCellContext.colId] = {
+          type: 'dual482',
+          e: {
+            nominal: parseFloat(document.getElementById('cell-dual-e-nom').value) || 0,
+            plusTol: parseFloat(document.getElementById('cell-dual-e-plus').value) || 0,
+            minusTol: parseFloat(document.getElementById('cell-dual-e-minus').value) || 0
+          },
+          s: {
+            nominal: parseFloat(document.getElementById('cell-dual-s-nom').value) || 0,
+            plusTol: parseFloat(document.getElementById('cell-dual-s-plus').value) || 0,
+            minusTol: parseFloat(document.getElementById('cell-dual-s-minus').value) || 0
+          }
+        };
+      }
+
+      persistCatalog();
+      buildAllReferenceTables();
+      if (activeBrId === br.id) {
+        renderMeasurementCards();
+      }
+      cellEditModal.classList.add('hidden');
+      showToast('Tabellenwert gespeichert.');
+    });
+
+    /**
+     * Modal: Neue Baureihe anlegen
+     */
+    const addLocoModal = document.getElementById('add-loco-modal');
+    addLocoBtn.addEventListener('click', () => {
+      document.getElementById('new-loco-name').value = '';
+      addLocoModal.classList.remove('hidden');
+    });
+    document.getElementById('cancel-add-loco-btn').addEventListener('click', () => {
+      addLocoModal.classList.add('hidden');
+    });
+    document.getElementById('confirm-add-loco-btn').addEventListener('click', () => {
+      const name = document.getElementById('new-loco-name').value.trim();
+      const group = document.getElementById('new-loco-group').value;
+      if (!name) return;
+      const id = 'custom-br-' + Date.now();
+      catalog.locos.push({
+        id,
+        name,
+        tableGroup: group,
+        specs: {}
+      });
+      persistCatalog();
+      populateBrDropdown();
+      buildAllReferenceTables();
+      addLocoModal.classList.add('hidden');
+      showToast(`Baureihe „${name}“ hinzugefügt.`);
+    });
+
+    /**
+     * Modal: Neues Bauteil (Spalte) anlegen
+     */
+    const addColModal = document.getElementById('add-col-modal');
+    addColumnBtn.addEventListener('click', () => {
+      document.getElementById('new-col-name').value = '';
+      addColModal.classList.remove('hidden');
+    });
+    document.getElementById('cancel-add-col-btn').addEventListener('click', () => {
+      addColModal.classList.add('hidden');
+    });
+    document.getElementById('confirm-add-col-btn').addEventListener('click', () => {
+      const label = document.getElementById('new-col-name').value.trim();
+      const group = document.getElementById('new-col-group').value;
+      const sensorCount = document.getElementById('new-col-sensors').value;
+      if (!label) return;
+      const id = 'custom-col-' + Date.now();
+      const newCol = {
+        id,
+        label,
+        sensorMode: sensorCount === '2' ? 'dual_numbered' : 'single'
+      };
+      if (group === 'sub') {
+        catalog.subColumns.push(newCol);
+      } else {
+        catalog.mainColumns.push(newCol);
+      }
+      persistCatalog();
+      buildAllReferenceTables();
+      addColModal.classList.add('hidden');
+      showToast(`Bauteil „${label}“ hinzugefügt.`);
+    });
+
+    /**
+     * Backup-Modal: Exportiert & importiert den kompletten Zustand als Text-Code
+     * (besonders hilfreich in Google-Sites-iFrames ohne persistenten Speicher)
+     */
+    const backupModal = document.getElementById('backup-modal');
+    const backupCodeTextarea = document.getElementById('backup-code-textarea');
+
+    function buildBackupString() {
+      const payload = {
+        v: 1,
+        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+        activeBrId,
+        enteredValues,
+        catalog
+      };
+      return 'TFZ1:' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    }
+
+    function applyBackupString(rawStr) {
+      const cleaned = (rawStr || '').trim();
+      if (!cleaned.startsWith('TFZ1:')) {
+        throw new Error('Ungültiger Code');
+      }
+      const jsonStr = decodeURIComponent(escape(atob(cleaned.slice(5))));
+      const parsed = JSON.parse(jsonStr);
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error('Ungültige Daten');
+      }
+
+      if (parsed.theme === 'light' || parsed.theme === 'dark') {
+        document.documentElement.classList.toggle('dark', parsed.theme === 'dark');
+        SafeStorage.set('tfz-theme', parsed.theme);
+        syncThemeToggleUI();
+      }
+      if (parsed.catalog && Array.isArray(parsed.catalog.locos)) {
+        catalog = parsed.catalog;
+        persistCatalog();
+      }
+      if (parsed.enteredValues && typeof parsed.enteredValues === 'object') {
+        Object.keys(enteredValues).forEach((k) => delete enteredValues[k]);
+        Object.assign(enteredValues, parsed.enteredValues);
+        persistEnteredValues();
+      }
+      populateBrDropdown();
+      buildAllReferenceTables();
+      selectBaureihe(parsed.activeBrId || '');
+    }
+
+    document.getElementById('open-backup-btn').addEventListener('click', () => {
+      backupCodeTextarea.value = buildBackupString();
+      backupModal.classList.remove('hidden');
+    });
+
+    document.getElementById('close-backup-modal-btn').addEventListener('click', () => {
+      backupModal.classList.add('hidden');
+    });
+
+    document.getElementById('clear-backup-input-btn').addEventListener('click', () => {
+      backupCodeTextarea.value = '';
+      backupCodeTextarea.focus();
+    });
+
+    document.getElementById('copy-backup-code-btn').addEventListener('click', () => {
+      backupCodeTextarea.select();
+      backupCodeTextarea.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('Speicher-Code in Zwischenablage kopiert.');
+      } catch (e) {
+        showToast('Bitte Code manuell markieren und kopieren.');
+      }
+    });
+
+    document.getElementById('restore-backup-code-btn').addEventListener('click', () => {
+      try {
+        applyBackupString(backupCodeTextarea.value);
+        backupModal.classList.add('hidden');
+        showToast('Messwerte & Einstellungen erfolgreich wiederhergestellt!');
+      } catch (e) {
+        showToast('Fehler: Der eingefügte Speicher-Code ist ungültig.');
+      }
+    });
+
+    /**
+     * Toast-Meldung
+     */
+    let toastTimeout;
+    function showToast(message) {
+      toastTextEl.textContent = message;
+      toastEl.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'translate-y-2');
+      }, 2600);
+    }
+
+    // Event-Listener für Hinweisbanner, Theme-Toggle, Tabs, Dropdown, Edit-Modus & Reset
+    if (dismissWarningBtn) {
+      dismissWarningBtn.addEventListener('click', dismissStorageWarning);
+    }
+    themeToggleBtn.addEventListener('click', toggleTheme);
+    tabBtnCheck.addEventListener('click', () => switchTab('check'));
+    tabBtnTable.addEventListener('click', () => switchTab('table'));
+    jumpToTableLink.addEventListener('click', () => switchTab('table'));
+    toggleEditTableBtn.addEventListener('click', toggleTableEditMode);
+
+    resetCatalogBtn.addEventListener('click', () => {
+      catalog = deepClone(DEFAULT_CATALOG);
+      persistCatalog();
+      populateBrDropdown();
+      buildAllReferenceTables();
+      if (activeBrId) {
+        if (activeBrId === WHEEL_DIAMETER_ID) {
+          renderWheelDiameterCards();
+        } else if (catalog.locos.some((l) => l.id === activeBrId)) {
+          renderMeasurementCards();
+        } else {
+          selectBaureihe('');
+        }
+      }
+      showToast('Übersichtstabelle auf Standardwerte zurückgesetzt.');
+    });
+
+    brSelect.addEventListener('change', (e) => {
+      selectBaureihe(e.target.value);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      if (activeBrId === WHEEL_DIAMETER_ID) {
+        enteredValues[WHEEL_DIAMETER_ID] = {};
+        persistEnteredValues();
+        renderWheelDiameterCards();
+        showToast('Eingaben für Raddurchmesser zurückgesetzt.');
+        return;
+      }
+
+      const br = catalog.locos.find((item) => item.id === activeBrId);
+      if (!br) return;
+      enteredValues[br.id] = {};
+      persistEnteredValues();
+      renderMeasurementCards();
+      showToast(`Messwerte für BR ${br.name} zurückgesetzt.`);
+    });
+
+    // Initialisierung beim Laden
+    if (!SafeStorage.isPersistentAvailable() && storageWarningText) {
+      storageWarningText.innerHTML = '<strong class="font-bold">Eingebetteter Modus (z. B. Google Sites) erkannt:</strong> Der Browser blockiert hier dauerhaften Speicher beim Schließen. Nutze oben rechts <strong class="underline">Sichern / Laden</strong>, um deine Messwerte als Code zu sichern.';
+    }
+    syncThemeToggleUI();
+    populateBrDropdown();
+    buildAllReferenceTables();
+    selectBaureihe(activeBrId);
+    switchTab('check');
+    warningHideTimeout = setTimeout(dismissStorageWarning, 10000);
+  </script>
+</body>
+</html>
