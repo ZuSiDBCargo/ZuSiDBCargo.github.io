@@ -646,6 +646,7 @@
 
     // Spezielle Auswahl-ID für Raddurchmesser (keine BR, keine Grenzwerte, 8 Felder 1L..4R)
     const WHEEL_DIAMETER_ID = 'raddurchmesser';
+    const NOTES_ID = 'notizen';
     const WHEEL_AXLE_FIELDS = [
       { key: '1L', label: '1L' },
       { key: '1R', label: '1R' },
@@ -843,7 +844,7 @@
     function loadSavedActiveBr() {
       try {
         const savedId = SafeStorage.get(STORAGE_KEY_ACTIVE_BR) || '';
-        if (savedId === WHEEL_DIAMETER_ID) return savedId;
+        if (savedId === WHEEL_DIAMETER_ID || savedId === NOTES_ID) return savedId;
         return catalog.locos.some((item) => item.id === savedId) ? savedId : '';
       } catch (e) {
         return '';
@@ -1156,6 +1157,13 @@
       if (activeBrId === WHEEL_DIAMETER_ID) wheelOpt.selected = true;
       brSelect.appendChild(wheelOpt);
 
+      // Notizen direkt unter Raddurchmesser
+      const notesOpt = document.createElement('option');
+      notesOpt.value = NOTES_ID;
+      notesOpt.textContent = 'Notizen';
+      if (activeBrId === NOTES_ID) notesOpt.selected = true;
+      brSelect.appendChild(notesOpt);
+
       catalog.locos.forEach((br) => {
         const opt = document.createElement('option');
         opt.value = br.id;
@@ -1184,6 +1192,8 @@
 
       if (activeBrId === WHEEL_DIAMETER_ID) {
         renderWheelDiameterCards();
+      } else if (activeBrId === NOTES_ID) {
+        renderNotesCard();
       } else {
         renderMeasurementCards();
       }
@@ -1191,8 +1201,7 @@
     }
 
     /**
-     * Rendert die 8 Eingabefelder für "Raddurchmesser" (1L, 1R, 2L, 2R, 3L, 3R, 4L, 4R)
-     * Ohne Grenzwerte und mit dauerhafter Speicherung.
+     * Rendert die 8 Eingabefelder (1L bis 4R) für den Raddurchmesser ohne Grenzwerte
      */
     function renderWheelDiameterCards() {
       measurementsContainer.innerHTML = '';
@@ -1200,31 +1209,31 @@
         evaluationLegend.classList.add('hidden');
       }
 
-      if (!enteredValues[WHEEL_DIAMETER_ID]) {
+      if (!enteredValues[WHEEL_DIAMETER_ID] || typeof enteredValues[WHEEL_DIAMETER_ID] !== 'object') {
         enteredValues[WHEEL_DIAMETER_ID] = {};
       }
 
       const card = document.createElement('div');
       card.className = 'md:col-span-2 bg-white dark:bg-[#141416] border-2 border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-6 shadow-sm dark:shadow-lg space-y-4';
 
-      const rowsHtml = WHEEL_AXLE_FIELDS.map((item) => {
-        const val = enteredValues[WHEEL_DIAMETER_ID][item.key] ?? '';
+      const fieldsHtml = WHEEL_AXLE_FIELDS.map((axle) => {
+        const currentVal = enteredValues[WHEEL_DIAMETER_ID][axle.key] ?? '';
         return `
-          <div class="relative flex items-center">
-            <span class="absolute left-3.5 inline-flex items-center justify-center min-w-[2.25rem] h-7 px-2 rounded-lg bg-zinc-200 dark:bg-zinc-800 font-mono text-xs sm:text-sm font-extrabold text-zinc-700 dark:text-zinc-200 select-none">
-              ${item.label}
-            </span>
-            <input
-              id="wheel-input-${item.key}"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              aria-label="Raddurchmesser ${item.label}"
-              placeholder="Wert eingeben..."
-              value="${val}"
-              class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border-2 border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono text-xl sm:text-2xl font-bold pl-16 pr-14 py-3 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 transition-colors"
-            />
-            <span class="absolute right-4 font-mono text-sm font-semibold text-zinc-400 dark:text-zinc-500 pointer-events-none">mm</span>
+          <div>
+            <div class="relative flex items-center">
+              <span class="absolute left-3.5 inline-flex items-center justify-center w-8 h-7 rounded-lg bg-zinc-200 dark:bg-zinc-800 font-mono text-sm font-extrabold text-zinc-700 dark:text-zinc-200 select-none pointer-events-none">${axle.label}</span>
+              <input
+                id="wheel-input-${axle.key}"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                aria-label="Raddurchmesser ${axle.label} in mm"
+                placeholder="Wert eingeben..."
+                value="${currentVal}"
+                class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border-2 border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 font-mono text-xl sm:text-2xl font-bold pl-14 pr-14 py-3 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 transition-colors"
+              />
+              <span class="absolute right-4 font-mono text-sm font-semibold text-zinc-400 dark:text-zinc-500 pointer-events-none">mm</span>
+            </div>
           </div>
         `;
       }).join('');
@@ -1232,25 +1241,67 @@
       card.innerHTML = `
         <div class="flex items-center justify-between gap-3">
           <h3 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 leading-snug">Raddurchmesser</h3>
-          <span class="text-xs text-zinc-400 dark:text-zinc-500 font-mono">1L – 4R (mm)</span>
+          <span class="text-xs text-zinc-400 dark:text-zinc-500">Alle Maße in mm</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          ${rowsHtml}
+          ${fieldsHtml}
         </div>
       `;
 
       measurementsContainer.appendChild(card);
 
-      WHEEL_AXLE_FIELDS.forEach((item) => {
-        const inputEl = card.querySelector(`#wheel-input-${item.key}`);
+      WHEEL_AXLE_FIELDS.forEach((axle) => {
+        const inputEl = card.querySelector(`#wheel-input-${axle.key}`);
         inputEl.addEventListener('input', (e) => {
           const cleaned = e.target.value.replace(/[^0-9.,-]/g, '');
           if (cleaned !== e.target.value) {
             e.target.value = cleaned;
           }
-          enteredValues[WHEEL_DIAMETER_ID][item.key] = cleaned;
+          enteredValues[WHEEL_DIAMETER_ID][axle.key] = cleaned;
           persistEnteredValues();
         });
+      });
+    }
+
+    /**
+     * Rendert das freie Notizfeld unter "Notizen" mit dauerhafter Speicherung
+     */
+    function renderNotesCard() {
+      measurementsContainer.innerHTML = '';
+      if (evaluationLegend) {
+        evaluationLegend.classList.add('hidden');
+      }
+
+      if (!enteredValues[NOTES_ID] || typeof enteredValues[NOTES_ID] !== 'object') {
+        enteredValues[NOTES_ID] = {};
+      }
+
+      const currentNote = enteredValues[NOTES_ID].text ?? '';
+
+      const card = document.createElement('div');
+      card.className = 'md:col-span-2 bg-white dark:bg-[#141416] border-2 border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-6 shadow-sm dark:shadow-lg space-y-3';
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 leading-snug">Notizen</h3>
+          <span class="text-xs text-zinc-400 dark:text-zinc-500">Wird automatisch gespeichert</span>
+        </div>
+        <textarea
+          id="notes-textarea"
+          rows="8"
+          aria-label="Notizen"
+          placeholder="Hier Notizen eingeben..."
+          class="w-full rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border-2 border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 text-sm sm:text-base leading-relaxed p-4 focus:outline-none focus:border-sky-500 dark:focus:border-sky-400 transition-colors resize-y"
+        ></textarea>
+      `;
+
+      measurementsContainer.appendChild(card);
+
+      const textareaEl = card.querySelector('#notes-textarea');
+      textareaEl.value = currentNote;
+      textareaEl.addEventListener('input', (e) => {
+        enteredValues[NOTES_ID].text = e.target.value;
+        persistEnteredValues();
       });
     }
 
@@ -1918,6 +1969,8 @@
       if (activeBrId) {
         if (activeBrId === WHEEL_DIAMETER_ID) {
           renderWheelDiameterCards();
+        } else if (activeBrId === NOTES_ID) {
+          renderNotesCard();
         } else if (catalog.locos.some((l) => l.id === activeBrId)) {
           renderMeasurementCards();
         } else {
@@ -1937,6 +1990,14 @@
         persistEnteredValues();
         renderWheelDiameterCards();
         showToast('Eingaben für Raddurchmesser zurückgesetzt.');
+        return;
+      }
+
+      if (activeBrId === NOTES_ID) {
+        enteredValues[NOTES_ID] = {};
+        persistEnteredValues();
+        renderNotesCard();
+        showToast('Notizen zurückgesetzt.');
         return;
       }
 
